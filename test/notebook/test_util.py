@@ -75,6 +75,84 @@ class TestExtractFunctionBody(unittest.TestCase):
         )
         self.assertEqual(extracted, expected)
 
+    def test_runnable_return_statement(self):
+        code = S(
+            [
+                "def main():",
+                "    print('Section: Evaluation')",
+                "    score = 0.92",
+                "    return score",
+                "",
+            ]
+        )
+        extracted = extract_function_body(code, "main", runnable=True)
+        expected = S(
+            [
+                "print('Section: Evaluation')",
+                "score = 0.92",
+                "score",
+            ]
+        )
+        self.assertEqual(extracted, expected)
+
+    def test_runnable_bare_return(self):
+        code = S(
+            [
+                "def main():",
+                "    print('Section: Evaluation')",
+                "    if True:",
+                "        return",
+                "",
+            ]
+        )
+        extracted = extract_function_body(code, "main", runnable=True)
+        expected = S(
+            [
+                "print('Section: Evaluation')",
+                "if True:",
+                "    pass",
+            ]
+        )
+        self.assertEqual(extracted, expected)
+
+    def test_runnable_keeps_returns_of_nested_functions(self):
+        code = S(
+            [
+                "def main():",
+                "    print('Section: Evaluation')",
+                "    def score():",
+                "        return 1",
+                "    return score()",
+            ]
+        )
+        extracted = extract_function_body(code, "main", runnable=True)
+        expected = S(
+            [
+                "print('Section: Evaluation')",
+                "def score():",
+                "    return 1",
+                "score()",
+            ]
+        )
+        self.assertEqual(extracted, expected)
+
+    def test_not_runnable_keeps_return_statement(self):
+        code = S(
+            [
+                "def main():",
+                "    print('Section: Evaluation')",
+                "    return 0.92",
+            ]
+        )
+        extracted = extract_function_body(code, "main")
+        expected = S(
+            [
+                "print('Section: Evaluation')",
+                "return 0.92",
+            ]
+        )
+        self.assertEqual(extracted, expected)
+
     def test_empty(self):
         extracted = extract_function_body("", "main")
         expected = None

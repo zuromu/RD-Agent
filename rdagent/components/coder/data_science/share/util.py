@@ -17,10 +17,27 @@ class CodeSection(TypedDict):
     output: Optional[str]
 
 
-def extract_function_body(source_code: str, function_name: str) -> Optional[str]:
+def _iter_returns_outside_nested_scopes(node: ast.AST):
+    """
+    Yield the return statements that belong to the given function, skipping the ones inside
+    nested functions, lambdas and classes (those stay inside a scope of their own).
+    """
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            continue
+        if isinstance(child, ast.Return):
+            yield child
+        yield from _iter_returns_outside_nested_scopes(child)
+
+
+def extract_function_body(source_code: str, function_name: str, runnable: bool = False) -> Optional[str]:
     """
     Extracts the body of a function from the source code.
     Returns None if the function is not found.
+
+    If `runnable` is True, the return statements that belong to the function itself are rewritten
+    so that the extracted body can run at module level (e.g. as notebook cells): `return value`
+    becomes `value` and a bare `return` becomes `pass`. Returns inside nested functions are kept.
 
     Assumption: The function is multiline and defined at the top level.
     """
@@ -32,7 +49,16 @@ def extract_function_body(source_code: str, function_name: str) -> Optional[str]
             end = node.body[-1].end_lineno
             body_lines = lines[start - 1 : end]
             indent_level = len(body_lines[0]) - len(body_lines[0].lstrip())
-            return "\n".join(line[indent_level:] for line in body_lines)
+            body_lines = [line[indent_level:] for line in body_lines]
+            if runnable:
+                # Rewrite from the bottom up so the line numbers of the remaining returns stay valid.
+                for ret in sorted(_iter_returns_outside_nested_scopes(node), key=lambda r: r.lineno, reverse=True):
+                    first_line = ret.lineno - start
+                    last_line = ret.end_lineno - start
+                    indent = len(body_lines[first_line]) - len(body_lines[first_line].lstrip())
+                    statement = "pass" if ret.value is None else ast.unparse(ret.value)
+                    body_lines[first_line : last_line + 1] = [" " * indent + statement]
+            return "\n".join(body_lines)
     return None
 
 
@@ -307,7 +333,7 @@ def split_code_and_output_into_sections(code: str, stdout: str) -> list[CodeSect
     # The first step is to remove both the if __name__ == "__main__": block and the main function
     top_level_code = remove_main_block(remove_function(code, "main"))
 
-    main_function_body = extract_function_body(code, "main")
+    main_function_body = extract_function_body(code, "main", runnable=True)
     functions = extract_top_level_functions_with_decorators_and_comments(top_level_code)
 
     # Split the main function body into sections based on print("Section: <section name>") code

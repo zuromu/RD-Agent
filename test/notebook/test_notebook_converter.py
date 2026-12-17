@@ -146,6 +146,29 @@ Load dataset from CSV into a DataFrame
 load_data()""",
         )
 
+    def test_convert_return_statement_is_executable(self):
+        code = """def main():
+    print("Section: Evaluation")
+    score = 0.92
+    print(score)
+    return score
+
+if __name__ == "__main__":
+    main()
+"""
+        notebookJson = json.loads(
+            self.converter.convert(
+                task=None,
+                code=code,
+                stdout="Section: Evaluation\n0.92\n",
+            )
+        )
+        namespace = {}
+        for cell in notebookJson["cells"]:
+            if cell["cell_type"] == "code":
+                exec("".join(cell["source"]), namespace)
+        self.assertEqual(namespace["score"], 0.92)
+
     def test_convert(self):
         with open(os.path.join(test_files_dir, "main.py"), "r") as f:
             code = f.read()
