@@ -623,6 +623,21 @@ class TestExtractSectionComments(unittest.TestCase):
         self.assertEqual(comments, None)
         self.assertEqual(cleaned, "")
 
+    def test_hash_inside_multiline_string(self):
+        code = S(
+            [
+                "print('Section: Sales')",
+                'data = """order_id,amount',
+                "#1001,10",
+                "#1002,20",
+                'A,30"""',
+                "print(data)",
+            ]
+        )
+        comments, cleaned = extract_comment_under_first_print(code)
+        self.assertEqual(comments, None)
+        self.assertEqual(cleaned, code)
+
 
 class TestExtractFirstSectionNameFromCode(unittest.TestCase):
     def test_happy_path(self):

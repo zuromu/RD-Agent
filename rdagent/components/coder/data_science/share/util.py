@@ -101,26 +101,34 @@ def extract_comment_under_first_print(source_code) -> tuple[Optional[str], str]:
 
     parsed = ast.parse(source_code)
     # Find the first print statement only
-    first_print_lineno = None
+    first_print_end_lineno = None
     for node in ast.walk(parsed):
         if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
             if getattr(node.value.func, "id", None) == "print":
-                first_print_lineno = node.lineno
+                first_print_end_lineno = node.end_lineno
                 break
 
-    if first_print_lineno is None:
+    if first_print_end_lineno is None:
         # No print statement found, return empty comments and original code
         return None, source_code
 
-    for i in range(first_print_lineno, len(lines)):
+    # A line is a comment only when the tokenizer reports a comment token there:
+    # a line starting with "#" inside a string literal is string content.
+    comment_lines = set()
+    tokgen = tokenize.generate_tokens(io.StringIO(source_code).readline)
+    for tok_type, _, (srow, scol), _, _ in tokgen:
+        if tok_type == tokenize.COMMENT and lines[srow - 1][:scol].strip() == "":
+            comment_lines.add(srow)
+
+    for i in range(first_print_end_lineno, len(lines)):
         stripped = lines[i].strip()
-        if stripped.startswith("#"):
+        if i + 1 in comment_lines:
             comment_text = stripped.lstrip("# ").strip()
             all_comments.append(comment_text)
             lines_to_remove.add(i)
         elif stripped == "":
             continue
-        elif i > first_print_lineno:
+        else:
             break  # stop after hitting actual code line
 
     cleaned_lines = [line for idx, line in enumerate(lines) if idx not in lines_to_remove]
