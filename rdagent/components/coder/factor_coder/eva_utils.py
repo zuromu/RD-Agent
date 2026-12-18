@@ -90,7 +90,7 @@ class FactorCodeEvaluator(FactorEvaluator):
         )
 
         execution_feedback_to_render = execution_feedback
-        for _ in range(10):  # 10 times to split the content is enough
+        for _ in range(11):  # the initial prompt plus 10 times to split the content is enough
             user_prompt = T(".prompts:evaluator_code_feedback_v1_user").r(
                 factor_information=factor_information,
                 code=code,
@@ -108,6 +108,11 @@ class FactorCodeEvaluator(FactorEvaluator):
                 execution_feedback_to_render = execution_feedback_to_render[len(execution_feedback_to_render) // 2 :]
             else:
                 break
+        else:
+            raise ValueError(
+                f"The rendered prompt exceeds the token limit ({APIBackend().chat_token_limit}) "
+                "even after reducing the execution feedback 10 times."
+            )
         critic_response = APIBackend().build_messages_and_create_chat_completion(
             user_prompt=user_prompt,
             system_prompt=system_prompt,
@@ -493,7 +498,7 @@ class FactorFinalDecisionEvaluator(FactorEvaluator):
         )
         execution_feedback_to_render = execution_feedback
 
-        for _ in range(10):  # 10 times to split the content is enough
+        for _ in range(11):  # the initial prompt plus 10 times to split the content is enough
             user_prompt = T(".prompts:evaluator_final_decision_v1_user").r(
                 factor_information=target_task.get_task_information(),
                 execution_feedback=execution_feedback_to_render,
@@ -514,6 +519,11 @@ class FactorFinalDecisionEvaluator(FactorEvaluator):
                 execution_feedback_to_render = execution_feedback_to_render[len(execution_feedback_to_render) // 2 :]
             else:
                 break
+        else:
+            raise ValueError(
+                f"The rendered prompt exceeds the token limit ({APIBackend().chat_token_limit}) "
+                "even after reducing the execution feedback 10 times."
+            )
 
         # TODO:  with retry_context(retry_n=3, except_list=[KeyError]):
         final_evaluation_dict = None
