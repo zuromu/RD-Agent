@@ -17,6 +17,26 @@ from rdagent.core.experiment import Workspace
 FactorSingleFeedback = CoSTEERSingleFeedbackDeprecated
 
 
+def _remove_warning_lines(execution_feedback: str) -> str:
+    """Remove warning diagnostics from execution feedback, keep the terminating traceback.
+
+    A line is dropped when it contains the word "warning". That also matches the
+    exception line that ended the execution (``KeyError: 'warning_flag'`` or a
+    ``RuntimeWarning`` promoted to an error), which hides the real failure from
+    the downstream evaluators. The final traceback is therefore kept intact.
+    """
+    lines = execution_feedback.split("\n")
+    traceback_start = None
+    for index, line in enumerate(lines):
+        if line.lstrip().startswith("Traceback (most recent call last):"):
+            traceback_start = index
+    if traceback_start is None:
+        return "\n".join(line for line in lines if "warning" not in line.lower())
+    kept = [line for line in lines[:traceback_start] if "warning" not in line.lower()]
+    kept.extend(lines[traceback_start:])
+    return "\n".join(kept)
+
+
 class FactorEvaluatorForCoder(CoSTEEREvaluator):
     """This class is the v1 version of evaluator for a single factor implementation.
     It calls several evaluators in share modules to evaluate the factor implementation.
@@ -65,9 +85,7 @@ class FactorEvaluatorForCoder(CoSTEEREvaluator):
             ) = implementation.execute()
 
             execution_feedback = re.sub(r"(?<=\D)(,\s+-?\d+\.\d+){50,}(?=\D)", ", ", execution_feedback)
-            factor_feedback.execution_feedback = "\n".join(
-                [line for line in execution_feedback.split("\n") if "warning" not in line.lower()]
-            )
+            factor_feedback.execution_feedback = _remove_warning_lines(execution_feedback)
 
             # 2. Get factor value feedback
             if gen_df is None:
