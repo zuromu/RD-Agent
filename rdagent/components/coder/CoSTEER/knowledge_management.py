@@ -584,7 +584,7 @@ class CoSTEERRAGStrategyV2(CoSTEERRAGStrategy):
                         latest_attempt = self.knowledgebase.working_trace_knowledge[target_task_information][-1]
 
                 queried_knowledge_v2.task_to_former_failed_traces[target_task_information] = (
-                    former_trace_knowledge[-v2_query_former_trace_limit:],
+                    former_trace_knowledge[-v2_query_former_trace_limit:] if v2_query_former_trace_limit > 0 else [],
                     latest_attempt,
                 )
             else:
@@ -607,6 +607,9 @@ class CoSTEERRAGStrategyV2(CoSTEERRAGStrategy):
             ):
                 queried_knowledge_v2.task_to_similar_task_successful_knowledge[target_task_information] = []
             else:
+                if v2_query_component_limit <= 0:
+                    queried_knowledge_v2.task_to_similar_task_successful_knowledge[target_task_information] = []
+                    continue
                 if target_task_information not in self.knowledgebase.task_to_component_nodes:
                     self.knowledgebase.task_to_component_nodes[target_task_information] = self.analyze_component(
                         target_task_information,
