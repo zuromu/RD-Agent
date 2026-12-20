@@ -655,6 +655,29 @@ class TestExtractFirstSectionNameFromCode(unittest.TestCase):
         section_name = extract_first_section_name_from_code(code)
         self.assertEqual(section_name, None)
 
+    def test_nested_section_marker_is_ignored(self):
+        code = S(
+            [
+                "if True:",
+                "    print('Section: Nested')",
+                "else:",
+                "    print('Section: Also Nested')",
+            ]
+        )
+        section_name = extract_first_section_name_from_code(code)
+        self.assertEqual(section_name, None)
+
+    def test_top_level_marker_wins_over_earlier_nested_marker(self):
+        code = S(
+            [
+                "if True:",
+                "    print('Section: Nested')",
+                "print('Section: Top Level')",
+            ]
+        )
+        section_name = extract_first_section_name_from_code(code)
+        self.assertEqual(section_name, "Top Level")
+
 
 class TestExtractFirstSectionNameFromOutput(unittest.TestCase):
     def test_happy_path(self):

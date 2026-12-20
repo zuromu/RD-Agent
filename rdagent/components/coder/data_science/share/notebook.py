@@ -10,6 +10,7 @@ import nbformat
 from rdagent.components.coder.data_science.share.util import (
     extract_first_section_name_from_code,
     extract_function_body,
+    has_nested_section_markers,
     split_code_and_output_into_sections,
 )
 from rdagent.core.experiment import Task
@@ -31,6 +32,9 @@ class NotebookConverter:
         main_function_body = extract_function_body(code, "main")
         if not main_function_body:
             return "[Error] No main function found in the code. Please ensure that the main function is defined and contains the necessary print statements to divide sections."
+
+        if has_nested_section_markers(main_function_body):
+            return "[Error] Nested section markers found inside main(). Section markers must be at the top level of main() so that each notebook section keeps its own output."
 
         found_section_name = extract_first_section_name_from_code(main_function_body)
         if not found_section_name:

@@ -45,6 +45,23 @@ class TestNotebookConverter(unittest.TestCase):
                 "[Error] No sections found in the code. Expected to see 'print(\"Section: <section name>\")' as section dividers. Also make sure that they are actually run and not just comments.",
             )
 
+    def test_validation_nested_section_markers(self):
+        code = """def main():
+    if True:
+        print("Section: Data Loading")
+        print("rows=100")
+
+    print("Section: Training")
+    print("accuracy=0.92")
+
+if __name__ == "__main__":
+    main()"""
+        result = self.converter.validate_code_format(code)
+        self.assertEqual(
+            result,
+            "[Error] Nested section markers found inside main(). Section markers must be at the top level of main() so that each notebook section keeps its own output.",
+        )
+
     def test_argparse_happy_path(self):
         code = """import argparse
 parser = argparse.ArgumentParser(description='Test script')

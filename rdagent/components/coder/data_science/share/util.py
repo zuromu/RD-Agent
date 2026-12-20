@@ -130,22 +130,52 @@ def extract_comment_under_first_print(source_code) -> tuple[Optional[str], str]:
     return comments_str, cleaned_code
 
 
+def _extract_section_name_from_print(node: ast.AST) -> Optional[str]:
+    """
+    Return the section name if the node is a `print("Section: <name>")` statement.
+    """
+    if not (isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)):
+        return None
+    call = node.value
+    if getattr(call.func, "id", None) != "print" or not call.args:
+        return None
+    arg0 = call.args[0]
+    if isinstance(arg0, ast.Constant) and isinstance(arg0.value, str):
+        # Match "Section: ..." pattern
+        m = re.match(r"Section:\s*(.+)", arg0.value)
+        if m:
+            return m.group(1).strip()
+    return None
+
+
 def extract_first_section_name_from_code(source_code):
     """
     Extract the first section name from the source code.
+
+    Only top-level statements are considered, because split_code_sections only
+    splits on unindented section markers.
     """
     parsed = ast.parse(source_code)
-    for node in ast.walk(parsed):
-        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
-            call = node.value
-            if getattr(call.func, "id", None) == "print" and call.args:
-                arg0 = call.args[0]
-                if isinstance(arg0, ast.Constant) and isinstance(arg0.value, str):
-                    # Match "Section: ..." pattern
-                    m = re.match(r"Section:\s*(.+)", arg0.value)
-                    if m:
-                        return m.group(1).strip()
+    for node in parsed.body:
+        section_name = _extract_section_name_from_print(node)
+        if section_name:
+            return section_name
     return None
+
+
+def has_nested_section_markers(source_code: str) -> bool:
+    """
+    Return True if a section marker appears below the top level of the code,
+    e.g. inside an if/for/try block or a nested function definition.
+    """
+    parsed = ast.parse(source_code)
+    for stmt in parsed.body:
+        for node in ast.walk(stmt):
+            if node is stmt:
+                continue
+            if _extract_section_name_from_print(node):
+                return True
+    return False
 
 
 def extract_first_section_name_from_output(stdout: str) -> Optional[str]:
